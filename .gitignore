@@ -1,0 +1,8 @@
+# never commit factory data or trained models
+*.csv
+*.xlsx
+*.joblib
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
