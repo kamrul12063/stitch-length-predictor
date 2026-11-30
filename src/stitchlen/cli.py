@@ -1,8 +1,8 @@
 """Command line.
 
     python -m stitchlen demo                         # synthetic data: evaluate + example prediction
-    python -m stitchlen evaluate --data fps.csv      # your own factory export
-    python -m stitchlen train --data fps.csv --out model.joblib
+    python -m stitchlen evaluate --data your_export.csv      # your own factory export
+    python -m stitchlen train --data your_export.csv --out model.joblib
     python -m stitchlen predict --model model.joblib --fabric "S/JERSEY LYCRA" --gsm 180 \
         --mc-dia 34X24 --yarn "30S1-COTTON-100%-CH BCI,20D-LYCRA"
 """
