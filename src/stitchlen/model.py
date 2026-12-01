@@ -23,9 +23,12 @@ def load_xy(df: pd.DataFrame, use_buyer: bool = True) -> tuple[pd.DataFrame, pd.
     X, y = X[ok], y[ok]
     cats = [c for c in CATEGORICAL if c in X and (use_buyer or c != "buyer")]
     X = X[cats + NUMERIC]
-    # "recipe" = what a planner would reuse. Rows with the same recipe must not be in both train and test.
-    recipe = X["fabric_type"] + "|" + X["gsm"].astype(str) + "|" + X["yarn_ne"].round(1).astype(str) + "|" + X["gauge"].astype(str)
-    return X, y, recipe
+    return X, y, recipe_key(X)
+
+
+def recipe_key(X: pd.DataFrame) -> pd.Series:
+    """What a planner would reuse. Rows with the same recipe must not be in both train and test."""
+    return X["fabric_type"] + "|" + X["gsm"].astype(str) + "|" + X["yarn_ne"].round(1).astype(str) + "|" + X["gauge"].astype(str)
 
 
 def make_pipeline(columns: list[str]) -> Pipeline:
@@ -63,15 +66,25 @@ def score(y_true, y_pred) -> Scores:
     return Scores(float(err.mean()), float((err <= 0.5).mean()), float((err <= 1.0).mean()))
 
 
-def baseline_predict(X_train, y_train, X_test) -> np.ndarray:
+def _lookup_key(X: pd.DataFrame) -> pd.Series:
+    return X["fabric_type"] + "|" + X["yarn_ne"].round(0).astype(str)
+
+
+def fit_lookup(X_train, y_train) -> dict:
     """What a planner does today: median of past jobs with the same fabric type and yarn count."""
-    key_tr = X_train["fabric_type"] + "|" + X_train["yarn_ne"].round(0).astype(str)
-    key_te = X_test["fabric_type"] + "|" + X_test["yarn_ne"].round(0).astype(str)
-    by_key = y_train.groupby(key_tr).median()
-    by_family = y_train.groupby(X_train["fabric_family"]).median()
-    pred = key_te.map(by_key)
-    pred = pred.fillna(X_test["fabric_family"].map(by_family)).fillna(y_train.median())
-    return pred.to_numpy()
+    return {"by_key": y_train.groupby(_lookup_key(X_train)).median(),
+            "by_family": y_train.groupby(X_train["fabric_family"]).median(),
+            "overall": float(y_train.median())}
+
+
+def apply_lookup(lookup: dict, X_test) -> np.ndarray:
+    pred = _lookup_key(X_test).map(lookup["by_key"])
+    pred = pred.fillna(X_test["fabric_family"].map(lookup["by_family"])).fillna(lookup["overall"])
+    return pred.to_numpy(dtype=float)
+
+
+def baseline_predict(X_train, y_train, X_test) -> np.ndarray:
+    return apply_lookup(fit_lookup(X_train, y_train), X_test)
 
 
 def evaluate(df: pd.DataFrame, use_buyer: bool = True, seed: int = 0) -> dict:
@@ -97,6 +110,27 @@ def evaluate(df: pd.DataFrame, use_buyer: bool = True, seed: int = 0) -> dict:
 def train(df: pd.DataFrame, use_buyer: bool = True) -> Pipeline:
     X, y, _ = load_xy(df, use_buyer)
     return make_pipeline(list(X.columns)).fit(X, y)
+
+
+def train_bundle(df: pd.DataFrame, use_buyer: bool = True) -> dict:
+    """Model plus what it learned from: used by `check` to flag new recipes and out-of-range inputs."""
+    X, y, recipe = load_xy(df, use_buyer)
+    return {
+        "pipe": make_pipeline(list(X.columns)).fit(X, y),
+        "lookup": fit_lookup(X, y),
+        "recipes": set(recipe),
+        "fabric_types": set(X["fabric_type"]),
+        "gsm_range": (float(X["gsm"].min()), float(X["gsm"].max())),
+        "rows": len(X),
+    }
+
+
+def load_bundle(path: str) -> dict:
+    import joblib
+    obj = joblib.load(path)
+    if isinstance(obj, Pipeline):            # older model files: the pipeline alone
+        obj = {"pipe": obj}
+    return obj
 
 
 def predict_one(pipe: Pipeline, **job) -> float:

@@ -14,13 +14,14 @@ import sys
 import joblib
 import pandas as pd
 
-from .model import evaluate, predict_one, train
-from .synthetic import generate
+from .check import ImportProblem, check, write_report
+from .model import evaluate, load_bundle, predict_one, train, train_bundle
+from .synthetic import generate, sample_import
 
 
 def _load(path: str) -> pd.DataFrame:
     if path.lower().endswith((".xlsx", ".xls")):
-        return pd.read_excel(path)
+        return pd.read_excel(path, dtype=str)
     for enc in ("utf-8", "latin-1"):
         try:
             return pd.read_csv(path, encoding=enc)
@@ -57,6 +58,13 @@ def main(argv=None) -> None:
     q.add_argument("--yarn", required=True)
     q.add_argument("--composition", default="")
     q.add_argument("--buyer", default="")
+    c = sub.add_parser("check", help="import a file of new orders: predict, and compare with actuals if given")
+    c.add_argument("--model", required=True)
+    c.add_argument("--data", required=True, help=".csv or .xlsx")
+    c.add_argument("--out", default="checked.xlsx", help="Excel report (Summary + Orders sheets)")
+    s = sub.add_parser("sample", help="write an example import file to try `check` with")
+    s.add_argument("--out", default="new_orders.xlsx")
+    s.add_argument("--no-actual", action="store_true", help="leave out St.Len (upcoming orders)")
     a = p.parse_args(argv)
 
     if a.cmd == "demo":
@@ -70,10 +78,23 @@ def main(argv=None) -> None:
     elif a.cmd == "evaluate":
         _report(evaluate(_load(a.data), use_buyer=not a.no_buyer))
     elif a.cmd == "train":
-        joblib.dump(train(_load(a.data), use_buyer=not a.no_buyer), a.out)
-        print(f"saved {a.out}")
+        bundle = train_bundle(_load(a.data), use_buyer=not a.no_buyer)
+        joblib.dump(bundle, a.out)
+        print(f"saved {a.out} (trained on {bundle['rows']:,} rows)")
+    elif a.cmd == "check":
+        try:
+            result = check(load_bundle(a.model), _load(a.data))
+        except ImportProblem as err:
+            raise SystemExit(f"Cannot import {a.data}: {err}")
+        result.print()
+        write_report(result, a.out)
+        print(f"report: {a.out}")
+    elif a.cmd == "sample":
+        df = sample_import(with_actual=not a.no_actual)
+        df.to_excel(a.out, index=False) if a.out.lower().endswith(".xlsx") else df.to_csv(a.out, index=False)
+        print(f"wrote {a.out} ({len(df)} rows, includes a few deliberate mistakes)")
     elif a.cmd == "predict":
-        pipe = joblib.load(a.model)
+        pipe = load_bundle(a.model)["pipe"]
         v = predict_one(pipe, fabric_type=a.fabric, gsm=a.gsm, mc_dia=a.mc_dia, yarn_count=a.yarn,
                         composition=a.composition, buyer=a.buyer)
         print(f"Suggested main stitch length: {v:.1f}  (≈{v / 10:.2f} mm). Confirm with a trial roll.")
