@@ -1,5 +1,7 @@
 # Stitch Length Predictor 🧶
 
+[![tests](https://github.com/kamrul12063/stitch-length-predictor/actions/workflows/tests.yml/badge.svg)](https://github.com/kamrul12063/stitch-length-predictor/actions/workflows/tests.yml) ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white) ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+
 Machine learning that **suggests the stitch length for a new knitting order** from
 the fabric type, GSM, machine (diameter × gauge) and yarn count.
 
@@ -9,6 +11,8 @@ machine time and a day of lead time. This model learns from past production so
 the first setting is already close.
 
 ## Results on real production data
+
+![Model vs today's lookup](docs/results.png)
 
 Trained and tested on **64,565 real records** from a knitting factory in Bangladesh
 (the data is confidential and **not** in this repo). Stitch length is in 1/10 mm (28 = 2.8 mm).
