@@ -1,6 +1,6 @@
 # Stitch Length Predictor 🧶
 
-[![tests](https://github.com/kamrul12063/stitch-length-predictor/actions/workflows/tests.yml/badge.svg)](https://github.com/kamrul12063/stitch-length-predictor/actions/workflows/tests.yml) ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white) ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)
+[![tests](https://github.com/kamrul12063/stitch-length-predictor/actions/workflows/tests.yml/badge.svg)](https://github.com/kamrul12063/stitch-length-predictor/actions/workflows/tests.yml) ![Python](https://img.shields.io/badge/Python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white) ![License: MIT](https://img.shields.io/badge/License-MIT-green.svg) [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/kamrul12063/stitch-length-predictor/blob/main/notebooks/stitch_length_walkthrough.ipynb)
 
 Machine learning that **suggests the stitch length for a new knitting order** from
 the fabric type, GSM, machine (diameter × gauge) and yarn count.
@@ -28,6 +28,14 @@ Trained and tested on **64,565 real records** from a knitting factory in Banglad
 answer for recipes that have no history. The "never seen" test splits data **by
 recipe** (fabric + GSM + count + gauge), so near-identical orders can't leak
 between training and test and inflate the score.
+
+## Notebook walkthrough
+
+[`notebooks/stitch_length_walkthrough.ipynb`](notebooks/stitch_length_walkthrough.ipynb) goes step by step through
+the raw export, target cleaning, feature engineering (with the √tex physics check), the model vs today's lookup,
+feature importance and a prediction for a new order. Open it on GitHub to see the charts, or run it in
+[Google Colab](https://colab.research.google.com/github/kamrul12063/stitch-length-predictor/blob/main/notebooks/stitch_length_walkthrough.ipynb)
+with one click (synthetic data, no setup).
 
 ## How it works
 
